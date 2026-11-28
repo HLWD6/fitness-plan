@@ -106,6 +106,20 @@
     state.confirmedPullupNov26 = true;
     persist();
   }
+  if (!state.confirmedBenchCNov28) {
+    const date = "2026-11-28", templateId = "bench-c";
+    const existing = state.records.find(record => record.date === date && record.templateId === templateId);
+    const record = {
+      id: `confirmed-${date}-${templateId}`, notes: "", triceps: "", ...existing,
+      date, templateId, result: "done", setWeights: [150, 150, 150, 150, 150], snapshot: clone(P.template(templateId)),
+    };
+    state.records = P.upsertRecord(state.records, record);
+    if (state.draft?.date === date && state.draft.templateId === templateId) {
+      state.draft = { ...state.draft, result: record.result, setWeights: [...record.setWeights], snapshot: clone(record.snapshot) };
+    }
+    state.confirmedBenchCNov28 = true;
+    persist();
+  }
   if (state !== saved) persist();
   let draft = null, noticeTimer;
   let selectedDate = state.records.map(r => r.date).sort().at(-1) || P.today(), displayedMonth = selectedDate.slice(0, 7);

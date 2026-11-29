@@ -52,6 +52,7 @@ const root = path.resolve(__dirname, "../.."), url = pathToFileURL(path.join(roo
       assert.equal(await page.locator('[data-log-date="2026-11-19"] .day-record-load').count(), 0);
       assert.equal(await page.locator('[data-log-date="2026-11-21"] .day-record-load').innerText(), '125');
       assert.equal(await page.locator('[data-log-date="2026-11-22"] .day-record-load').innerText(), '120');
+      assert.equal(await page.locator('[data-log-date="2026-11-29"] .day-record-load').innerText(), '120–125');
     } else assert.equal(await page.locator('[data-log-date="2026-11-12"] .day-record-weights').isVisible(), true);
     assert.match(await page.locator('[data-log-date="2026-11-12"] .day-record-weights').innerText(), /120 \/ 125 \/ 125 \/ 130 \/ 130kg/);
     await page.locator('[data-log-date="2026-11-11"]').click();

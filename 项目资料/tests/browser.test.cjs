@@ -20,12 +20,13 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   assert.equal(await page.locator('[data-log-date="2026-11-25"] .day-record-weights').innerText(), "5组5次130 / 135 / 135 / 135 / 135kg");
   assert.equal(await page.locator('[data-log-date="2026-11-26"] .day-record-weights').innerText(), "引体向上 4组5次；高位下拉 4组10次50kg；后束飞鸟 4组10次20kg；哑铃弯举 1组5次25kg；划船机 50次");
   assert.equal(await page.locator('[data-log-date="2026-11-28"] .day-record-weights').innerText(), "5组3次150kg");
+  assert.equal(await page.locator('[data-log-date="2026-11-29"] .day-record-weights').innerText(), "杠铃深蹲 5组5次120 / 125 / 125 / 125 / 125kg；直腿硬拉 4组6次80kg；单腿深蹲行走 20步");
   const colorMismatches = await page.locator(".record-day.has-records").evaluateAll(days => days.filter(day => {
     const card = document.querySelector(`.calendar-cell[data-template="${day.dataset.tone}"]`);
     return !card || getComputedStyle(day).background !== getComputedStyle(card).background;
   }).map(day => day.dataset.logDate));
   assert.deepEqual(colorMismatches, [], "月历色调与模板卡一致，包括选中日期");
-  assert.equal(await page.locator("#historyList .history-row").getAttribute("data-tone"), "bench-c");
+  assert.equal(await page.locator("#historyList .history-row").getAttribute("data-tone"), "squat-b");
   await page.locator('[data-log-date="2026-11-26"]').click();
   await page.locator('[data-record="confirmed-2026-11-26-back"]').click();
   assert.equal(await page.locator(".record-main").count(), 5);
@@ -128,11 +129,11 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   await v17page.evaluate(key => localStorage.setItem(key, JSON.stringify({ version: 17, records: [{ id: "custom", date: "2026-11-08", templateId: "bench-a", setWeights: [99, 99, 99, 99, 99], result: "done" }], draft: null })), KEY);
   await v17page.reload();
   const upgraded = await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
-  assert.equal(upgraded.records.length, 10);
+  assert.equal(upgraded.records.length, 11);
   assert.deepEqual(upgraded.records[0].setWeights, [99, 99, 99, 99, 99]);
   assert.deepEqual(upgraded.records.find(r => r.date === "2026-11-13").additionalWeights.row, Array(5).fill(50));
   await v17page.reload();
-  assert.equal(await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)).records.length, KEY), 10);
+  assert.equal(await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)).records.length, KEY), 11);
   await v17page.evaluate(key => {
     const state = JSON.parse(localStorage.getItem(key));
     delete state.benchCNov15WeightConfirmed;
@@ -155,7 +156,7 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   }, KEY);
   await v17page.reload();
   const corrected = await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
-  assert.equal(corrected.records.length, 10);
+  assert.equal(corrected.records.length, 11);
   assert.deepEqual(corrected.records.find(r => r.date === "2026-11-15").setWeights, Array(5).fill(150));
   const correctedBenchD = corrected.records.find(r => r.id === "existing-bench-d");
   assert.deepEqual(correctedBenchD.setWeights, Array(5).fill(80));
@@ -182,7 +183,7 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   await migrated.addInitScript(x => localStorage.setItem("fitness-templates-v16", JSON.stringify(x)), previous);
   const old = await migrated.newPage(); await old.goto(url);
   const result = await old.evaluate(key => ({ current: JSON.parse(localStorage.getItem(key)), old: JSON.parse(localStorage.getItem("fitness-templates-v16")) }), KEY);
-  assert.deepEqual(result.old, previous); assert.deepEqual(result.current.draft, previous.draft); assert.equal(result.current.records.length, 12);
+  assert.deepEqual(result.old, previous); assert.deepEqual(result.current.draft, previous.draft); assert.equal(result.current.records.length, 13);
   assert.deepEqual(result.current.records.find(r => r.templateId === "squat-a").setWeights, [120, 120, 120, 120, 120]);
   assert.ok(result.current.records.every(r => r.templateId !== "rest"));
   await migrated.close(); await browser.close();

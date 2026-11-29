@@ -41,7 +41,7 @@
     if (!exercise) return "";
     const reps = String(exercise.reps || "").replace(/\s*\/\s*腿/g, "");
     const sets = exercise.sets ? `${exercise.sets}组` : "";
-    return `${sets}${reps ? `${reps}次` : ""}${exercise.perLeg || /\/\s*腿/.test(exercise.reps || "") ? "（每腿）" : ""}`;
+    return `${sets}${reps ? `${reps}${exercise.repUnit || "次"}` : ""}${exercise.perLeg || /\/\s*腿/.test(exercise.reps || "") ? "（每腿）" : ""}`;
   }
   function prescription(exercise) {
     if (exercise?.durationMinutes) return `${exercise.durationMinutes}分钟`;

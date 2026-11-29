@@ -120,6 +120,29 @@
     state.confirmedBenchCNov28 = true;
     persist();
   }
+  if (!state.confirmedSquatBNov29) {
+    const date = "2026-11-29", templateId = "squat-b";
+    const existing = state.records.find(record => record.date === date && record.templateId === templateId);
+    const snapshot = {
+      ...P.template(templateId), equalExercises: true,
+      accessories: [
+        { id: "stiff-leg-deadlift", name: "直腿硬拉", sets: 4, reps: "6" },
+        { id: "single-leg-squat-walk", name: "单腿深蹲行走", reps: "20", repUnit: "步", showWeight: false },
+      ],
+    };
+    const record = {
+      id: `confirmed-${date}-${templateId}`, notes: "", triceps: "", ...existing,
+      date, templateId, result: "done", setWeights: [120, 125, 125, 125, 125],
+      additionalWeights: { "stiff-leg-deadlift": [80, 80, 80, 80], "single-leg-squat-walk": [] },
+      snapshot,
+    };
+    state.records = P.upsertRecord(state.records, record);
+    if (state.draft?.date === date && state.draft.templateId === templateId) {
+      state.draft = { ...state.draft, result: record.result, setWeights: [...record.setWeights], additionalWeights: clone(record.additionalWeights), snapshot: clone(snapshot) };
+    }
+    state.confirmedSquatBNov29 = true;
+    persist();
+  }
   if (state !== saved) persist();
   let draft = null, noticeTimer;
   let selectedDate = state.records.map(r => r.date).sort().at(-1) || P.today(), displayedMonth = selectedDate.slice(0, 7);
@@ -128,7 +151,7 @@
   function compactWeightText(record) {
     const main = (record.snapshot || P.template(record.templateId))?.main;
     if (main?.showWeight === false) return P.dose(main);
-    const weights = [record.setWeights || [], ...Object.values(record.additionalWeights || {})].flat().filter(Number.isFinite);
+    const weights = (record.setWeights || []).filter(Number.isFinite);
     if (!weights.length) return Number.isFinite(record.legacyWeight) ? String(record.legacyWeight) : "未填";
     const low = Math.min(...weights), high = Math.max(...weights);
     return String(low === high ? low : `${low}–${high}`);

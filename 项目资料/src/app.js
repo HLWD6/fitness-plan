@@ -143,12 +143,44 @@
     state.confirmedSquatBNov29 = true;
     persist();
   }
+  if (!state.decemberDeloadAndBenchC) {
+    const entries = [
+      ["2026-12-02", "bench-a", "deload"],
+      ["2026-12-05", "bench-b", "deload"],
+      ["2026-12-06", "squat-b", "deload"],
+      ["2026-12-08", "bench-c", "planned"],
+    ];
+    for (const [date, templateId, result] of entries) {
+      const existing = state.records.find(record => record.date === date && record.templateId === templateId);
+      if (result === "planned" && existing && existing.result !== "planned") continue;
+      const snapshot = clone(P.template(templateId));
+      const record = {
+        id: `confirmed-${date}-${templateId}`, notes: "", triceps: "", ...existing,
+        date, templateId, result, setWeights: Array(snapshot.main.sets).fill(null), additionalWeights: {}, snapshot,
+      };
+      delete record.legacyWeight;
+      state.records = P.upsertRecord(state.records, record);
+      if (state.draft?.date === date && state.draft.templateId === templateId) {
+        state.draft = { ...state.draft, result, setWeights: [...record.setWeights], additionalWeights: {}, snapshot: clone(snapshot) };
+        delete state.draft.legacyWeight;
+      }
+    }
+    state.decemberDeloadAndBenchC = true;
+    persist();
+  }
   if (state !== saved) persist();
   let draft = null, noticeTimer;
   let selectedDate = state.records.map(r => r.date).sort().at(-1) || P.today(), displayedMonth = selectedDate.slice(0, 7);
   const weightText = record => record.setWeights?.some(x => x !== null) ? `${record.setWeights.map(x => x === null ? "—" : x).join(" / ")} kg` : Number.isFinite(record.legacyWeight) ? `旧记录 ${record.legacyWeight} kg` : "";
   const dateText = date => P.validDate(date) ? date.replaceAll("-", ".") : "日期未记";
+  const isPlanOrDeload = record => record.result === "planned" || record.result === "deload";
+  function calendarRecordText(record) {
+    if (record.result === "planned") return `待练 · ${P.prescription((record.snapshot || P.template(record.templateId)).main)}`;
+    if (record.result === "deload") return "减载";
+    return P.actualWeightSummary(record);
+  }
   function compactWeightText(record) {
+    if (isPlanOrDeload(record)) return P.results[record.result];
     const main = (record.snapshot || P.template(record.templateId))?.main;
     if (main?.showWeight === false) return P.dose(main);
     const weights = (record.setWeights || []).filter(Number.isFinite);
@@ -178,10 +210,17 @@
   }
   function historyRow(record) {
     const t = record.snapshot || P.template(record.templateId), weight = weightText(record);
-    if (t?.equalExercises) return `<div class="history-row" data-tone="${esc(record.templateId)}"><div><strong>${esc(t.title)}</strong>${P.recordedExercises(t).map((a, i) => `<p class="history-main-lift">${esc(a.name)}</p><p class="history-weights">${esc(P.actualWeightSummary({ snapshot: { main: a }, setWeights: i ? record.additionalWeights?.[a.id] : record.setWeights }))}</p>`).join("")}${record.notes ? `<p>${esc(record.notes)}</p>` : ""}</div><button type="button" class="edit-record" data-record="${esc(record.id)}">编辑</button></div>`;
-    const result = record.result === "paused" ? "暂停" : record.result === "incomplete" ? "未完成" : "";
-    const weightLine = t?.main?.showWeight === false ? "" : `<p class="history-weights">主项实重：${esc(weight || "未填写")}</p>`;
-    return `<div class="history-row" data-tone="${esc(record.templateId)}"><div><strong>${esc(t?.title || "训练")}${t?.main ? `<span class="history-dose">${P.dose(t.main)}</span>` : ""}</strong>${t?.main ? `<p class="history-main-lift">${esc(t.main.name)}</p>` : ""}${weightLine}${result || record.notes ? `<p>${esc([result, record.notes].filter(Boolean).join(" · "))}</p>` : ""}</div><button type="button" class="edit-record" data-record="${esc(record.id)}" aria-label="编辑${dateText(record.date)}${esc(t?.title)}">编辑</button></div>`;
+    const result = record.result === "done" ? "" : P.results[record.result];
+    const notes = [result, record.notes].filter(Boolean).join(" · ");
+    const notesLine = notes ? `<p>${esc(notes)}</p>` : "";
+    if (t?.equalExercises) return `<div class="history-row" data-tone="${esc(record.templateId)}"><div><strong>${esc(t.title)}</strong>${P.recordedExercises(t).map((a, i) => `<p class="history-main-lift">${esc(a.name)}</p><p class="history-weights">${esc(P.actualWeightSummary({ snapshot: { main: a }, setWeights: i ? record.additionalWeights?.[a.id] : record.setWeights }))}</p>`).join("")}${notesLine}</div><button type="button" class="edit-record" data-record="${esc(record.id)}">编辑</button></div>`;
+    const weightLine = record.result === "planned"
+      ? `<p class="history-weights">计划 ${esc(P.prescription(t.main))}</p>`
+      : t?.main?.showWeight === false || (record.result === "deload" && !weight)
+        ? ""
+        : `<p class="history-weights">主项实重：${esc(weight || "未填写")}</p>`;
+    const doseLine = t?.main && !isPlanOrDeload(record) ? `<span class="history-dose">${P.dose(t.main)}</span>` : "";
+    return `<div class="history-row" data-tone="${esc(record.templateId)}"><div><strong>${esc(t?.title || "训练")}${doseLine}</strong>${t?.main ? `<p class="history-main-lift">${esc(t.main.name)}</p>` : ""}${weightLine}${notesLine}</div><button type="button" class="edit-record" data-record="${esc(record.id)}" aria-label="编辑${dateText(record.date)}${esc(t?.title)}">编辑</button></div>`;
   }
   function renderLegacy() {
     const groups = OLD_KEYS.map(key => ({ key, data: read(key) })).filter(x => x.data && x.data.version !== 16);
@@ -197,12 +236,12 @@
     $("#historyCalendar").innerHTML = `<div class="month-toolbar"><button type="button" class="icon-button" data-month-step="-1" aria-label="上一月"><svg class="icon"><use href="#i-chevron" /></svg></button><strong>${monthText}<small class="calendar-weight-unit">实重 · kg</small></strong><button type="button" class="icon-button next-month" data-month-step="1" aria-label="下一月"><svg class="icon"><use href="#i-chevron" /></svg></button></div><div class="month-scroll" tabindex="0" aria-label="训练月历，可横向滚动"><div class="month-content"><div class="record-weekdays">${["周一", "周二", "周三", "周四", "周五", "周六", "周日"].map(x => `<span>${x}</span>`).join("")}</div><div class="record-calendar-grid">${P.monthSlots(displayedMonth).map(date => {
       if (!date) return '<span class="calendar-blank" aria-hidden="true"></span>';
       const records = state.records.filter(r => r.date === date);
-      const summary = records.map(r => `${(r.snapshot || P.template(r.templateId)).title}，${P.actualWeightSummary(r)}`).join("；");
+      const summary = records.map(r => `${(r.snapshot || P.template(r.templateId)).title}，${calendarRecordText(r)}`).join("；");
       const dayTone = records.length === 1 ? `data-tone="${esc(records[0].templateId)}"` : "";
       const entries = records.map(record => {
         const title = (record.snapshot || P.template(record.templateId)).title;
         const entryTone = records.length > 1 ? `data-tone="${esc(record.templateId)}"` : "";
-        return `<span class="day-record" ${entryTone}><strong>${esc(title)}</strong><span class="day-record-weights">${esc(P.actualWeightSummary(record))}</span><span class="day-record-load">${esc(compactWeightText(record))}</span></span>`;
+        return `<span class="day-record" ${entryTone}><strong>${esc(title)}</strong><span class="day-record-weights">${esc(calendarRecordText(record))}</span><span class="day-record-load">${esc(compactWeightText(record))}</span></span>`;
       }).join("");
       return `<button type="button" class="record-day ${records.length ? "has-records" : ""} ${date === selectedDate ? "selected" : ""}" data-log-date="${date}" ${dayTone} aria-pressed="${date === selectedDate}" aria-label="${dateText(date)}${summary ? `，${esc(summary)}` : ""}"><span class="record-day-number">${Number(date.slice(8))}</span>${entries ? `<span class="day-records">${entries}</span>` : ""}</button>`;
     }).join("")}</div></div></div><p class="calendar-scroll-hint">点选日期查看逐组重量</p>`;
@@ -239,7 +278,7 @@
         </fieldset>` : "";
         return `<div class="record-main"><div><strong>${esc(exercise.name)}</strong></div><small>${showWeight ? "模板：" : ""}${esc(P.prescription(exercise))}</small></div>${fields}`;
       }).join("")}
-      ${t && t.type !== "rest" ? `<details class="record-extra"><summary>补充记录</summary><div class="record-fields"><label>完成情况<select name="result">${[["done", "完成"], ["incomplete", "未完成"], ["paused", "暂停"]].map(([value, label]) => `<option value="${value}" ${draft.result === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label class="full-field">备注<input name="notes" type="text" maxlength="300" placeholder="动作感受、辅助重量等" value="${esc(draft.notes)}" /></label></div></details>` : ""}
+      ${t && t.type !== "rest" ? `<details class="record-extra" ${isPlanOrDeload(draft) ? "open" : ""}><summary>补充记录</summary><div class="record-fields"><label>完成情况<select name="result">${Object.entries(P.results).map(([value, label]) => `<option value="${value}" ${draft.result === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label class="full-field">备注<input name="notes" type="text" maxlength="300" placeholder="动作感受、辅助重量等" value="${esc(draft.notes)}" /></label></div></details>` : ""}
       <div class="record-actions"><button type="submit" class="primary-button">保存记录</button></div><p class="form-message" id="recordStatus" role="status"></p>
     </form>`;
   }
@@ -306,7 +345,7 @@
   $("#exportCsv").addEventListener("click", () => {
     const cell = value => { let text = String(value ?? ""); if (/^\s*[=+\-@\t\r]/.test(text)) text = `'${text}`; return `"${text.replace(/"/g, '""')}"`; };
     const rows = [["日期", "模板", "动作", "参考组次", "参考重量kg", "第1组kg", "第2组kg", "第3组kg", "第4组kg", "第5组kg", "旧版实重kg", "完成情况", "三头动作", "备注"]];
-    [...state.records].sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { const t = r.snapshot || P.template(r.templateId); P.recordedExercises(t).forEach((a, index) => rows.push([r.date, t?.title, a.name, P.dose(a), a.referenceWeight ?? "", ...Array.from({ length: 5 }, (_, i) => (index ? r.additionalWeights?.[a.id] : r.setWeights)?.[i] ?? ""), r.legacyWeight ?? "", r.result === "done" ? "完成" : r.result === "paused" ? "暂停" : "未完成", r.triceps || "", r.notes || ""])); });
+    [...state.records].sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { const t = r.snapshot || P.template(r.templateId); P.recordedExercises(t).forEach((a, index) => rows.push([r.date, t?.title, a.name, P.dose(a), a.referenceWeight ?? "", ...Array.from({ length: 5 }, (_, i) => (index ? r.additionalWeights?.[a.id] : r.setWeights)?.[i] ?? ""), r.legacyWeight ?? "", P.results[r.result] || "未完成", r.triceps || "", r.notes || ""])); });
     download("\ufeff" + rows.map(row => row.map(cell).join(",")).join("\r\n"), "text/csv;charset=utf-8", "健身计划-训练记录.csv");
   });
   $("#printButton").addEventListener("click", () => window.print());

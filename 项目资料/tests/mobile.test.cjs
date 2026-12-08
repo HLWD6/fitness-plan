@@ -43,6 +43,7 @@ const root = path.resolve(__dirname, "../.."), url = pathToFileURL(path.join(roo
     }
     await page.keyboard.press("Escape");
     await page.locator("#historyLink").click();
+    if (width > 600) await page.locator('[data-month-step="-1"]').click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     if (width <= 600) {
       const month = await page.locator('.month-content').evaluate(node => ({ width: node.clientWidth, content: node.scrollWidth }));
@@ -66,8 +67,10 @@ const root = path.resolve(__dirname, "../.."), url = pathToFileURL(path.join(roo
   await page.screenshot({ path: path.join(examples, "手机首页.png") });
   await page.locator("#schedule").screenshot({ path: path.join(examples, "手机计划表.png") });
   await page.locator("#historyLink").click();
-  await page.locator('[data-log-date="2026-11-11"]').click();
+  assert.equal(await page.locator('[data-log-date="2026-12-06"] .day-record-load').innerText(), "减载");
+  assert.equal(await page.locator('[data-log-date="2026-12-08"] .day-record-load').innerText(), "待练");
   await page.locator("#history").screenshot({ path: path.join(examples, "手机记录.png") });
+  await page.locator('[data-month-step="-1"]').click();
   await page.locator('[data-log-date="2026-11-12"]').click();
   await page.locator('[data-record="confirmed-2026-11-12-bench-b"]').click();
   await page.screenshot({ path: path.join(examples, "手机训练.png") });
@@ -78,7 +81,6 @@ const root = path.resolve(__dirname, "../.."), url = pathToFileURL(path.join(roo
   await page.screenshot({ path: path.join(examples, "界面预览.png") });
   await page.locator("#schedule").screenshot({ path: path.join(examples, "完整计划表.png") });
   await page.locator("#historyLink").click();
-  await page.locator('[data-log-date="2026-11-11"]').click();
   await page.locator("#history").screenshot({ path: path.join(examples, "训练日历.png") });
   const download = page.waitForEvent("download");
   await page.locator("#exportCsv").click();

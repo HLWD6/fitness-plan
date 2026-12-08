@@ -10,6 +10,17 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   assert.equal(await page.locator(".calendar-cell").count(), 8);
   assert.equal(await page.locator("#planCalendar time").count(), 0);
   await page.locator("#historyLink").click();
+  assert.match(await page.locator(".month-toolbar strong").innerText(), /2026年12月/);
+  for (const date of ["2026-12-02", "2026-12-05", "2026-12-06"]) {
+    assert.equal(await page.locator(`[data-log-date="${date}"] .day-record-weights`).innerText(), "减载");
+  }
+  assert.equal(await page.locator('[data-log-date="2026-12-08"] .day-record-weights').innerText(), "待练 · 5组3次150kg");
+  assert.match(await page.locator("#historyList").innerText(), /计划 5组3次150kg/);
+  await page.locator('[data-record="confirmed-2026-12-08-bench-c"]').click();
+  assert.equal(await page.locator('[name="result"]').inputValue(), "planned");
+  assert.ok((await page.locator(".weight-grid input").evaluateAll(inputs => inputs.map(x => x.value))).every(value => value === ""));
+  await page.keyboard.press("Escape");
+  await page.locator('[data-month-step="-1"]').click();
   assert.match(await page.locator(".month-toolbar strong").innerText(), /2026年11月/);
   assert.equal(await page.locator(".record-day").count(), 30);
   assert.equal(await page.locator('[data-log-date="2026-11-15"] .day-record-weights').innerText(), "5组3次150kg");
@@ -55,6 +66,7 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   assert.deepEqual(await page.locator(".weight-grid input").evaluateAll(inputs => inputs.map(x => Number(x.value))), [120, 120, 120, 120, 120]);
   await page.locator('[name="weight-0"]').fill("122.5"); await page.locator("#logForm button[type=submit]").click();
   await page.reload(); await page.locator("#historyLink").click();
+  await page.locator('[data-month-step="-1"]').click();
   let state = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
   assert.equal(state.records.find(r => r.templateId === "squat-a").setWeights[0], 122.5);
   assert.match(await page.locator('[data-log-date="2026-11-11"] .day-record-weights').innerText(), /122.5 \/ 120 \/ 120 \/ 120 \/ 120kg/);
@@ -94,6 +106,9 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   assert.match(csv, /"2026-11-13","引体","高位下拉","5组10次","50","50","50","50","50","50"/);
   assert.match(csv, /"2026-11-13","引体","器械划船","5组10次","50","50","50","50","50","50"/);
   assert.match(csv, /"2026-11-26","引体","划船机","50次"/);
+  assert.match(csv, /"2026-12-06","深蹲 B","杠铃深蹲","5组5次","120","","","","","","","减载"/);
+  assert.match(csv, /"2026-12-08","卧推 C","赛推","5组3次","150","","","","","","","待练"/);
+  await page.locator('[data-month-step="-1"]').click();
   await page.locator('[data-log-date="2026-11-12"]').click();
   assert.match(await page.locator("#historyList .history-main-lift").innerText(), /停顿卧推/);
   assert.match(await page.locator('[data-log-date="2026-11-12"] .day-record-weights').innerText(), /132.5/);
@@ -129,11 +144,11 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   await v17page.evaluate(key => localStorage.setItem(key, JSON.stringify({ version: 17, records: [{ id: "custom", date: "2026-11-08", templateId: "bench-a", setWeights: [99, 99, 99, 99, 99], result: "done" }], draft: null })), KEY);
   await v17page.reload();
   const upgraded = await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
-  assert.equal(upgraded.records.length, 11);
+  assert.equal(upgraded.records.length, 15);
   assert.deepEqual(upgraded.records[0].setWeights, [99, 99, 99, 99, 99]);
   assert.deepEqual(upgraded.records.find(r => r.date === "2026-11-13").additionalWeights.row, Array(5).fill(50));
   await v17page.reload();
-  assert.equal(await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)).records.length, KEY), 11);
+  assert.equal(await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)).records.length, KEY), 15);
   await v17page.evaluate(key => {
     const state = JSON.parse(localStorage.getItem(key));
     delete state.benchCNov15WeightConfirmed;
@@ -156,7 +171,7 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   }, KEY);
   await v17page.reload();
   const corrected = await v17page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
-  assert.equal(corrected.records.length, 11);
+  assert.equal(corrected.records.length, 15);
   assert.deepEqual(corrected.records.find(r => r.date === "2026-11-15").setWeights, Array(5).fill(150));
   const correctedBenchD = corrected.records.find(r => r.id === "existing-bench-d");
   assert.deepEqual(correctedBenchD.setWeights, Array(5).fill(80));
@@ -169,6 +184,15 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   assert.deepEqual(correctedPullup.additionalWeights.row, [55, 50, 50, 50, 50]);
   assert.deepEqual(corrected.records.find(r => r.id === "custom").setWeights, Array(5).fill(99));
   await v17page.locator("#historyLink").click();
+  await v17page.locator('[data-record="confirmed-2026-12-08-bench-c"]').click();
+  await v17page.locator('[name="weight-0"]').fill("150");
+  await v17page.locator("#logForm button[type=submit]").click();
+  assert.match(await v17page.locator("#recordStatus").innerText(), /请更新完成情况/);
+  await v17page.locator('[name="result"]').selectOption("done");
+  await v17page.locator("#copyWeight").click();
+  await v17page.locator("#logForm button[type=submit]").click();
+  assert.equal(await v17page.locator('[data-log-date="2026-12-08"] .day-record-weights').innerText(), "5组3次150kg");
+  await v17page.locator('[data-month-step="-1"]').click();
   await v17page.locator('[data-log-date="2026-11-15"]').click();
   await v17page.locator('[data-record="confirmed-2026-11-15-bench-c"]').click();
   await v17page.locator('[name="weight-0"]').fill("147.5");
@@ -183,7 +207,7 @@ const P = require("../src/training.js"), url = pathToFileURL(path.resolve(__dirn
   await migrated.addInitScript(x => localStorage.setItem("fitness-templates-v16", JSON.stringify(x)), previous);
   const old = await migrated.newPage(); await old.goto(url);
   const result = await old.evaluate(key => ({ current: JSON.parse(localStorage.getItem(key)), old: JSON.parse(localStorage.getItem("fitness-templates-v16")) }), KEY);
-  assert.deepEqual(result.old, previous); assert.deepEqual(result.current.draft, previous.draft); assert.equal(result.current.records.length, 13);
+  assert.deepEqual(result.old, previous); assert.deepEqual(result.current.draft, previous.draft); assert.equal(result.current.records.length, 17);
   assert.deepEqual(result.current.records.find(r => r.templateId === "squat-a").setWeights, [120, 120, 120, 120, 120]);
   assert.ok(result.current.records.every(r => r.templateId !== "rest"));
   await migrated.close(); await browser.close();

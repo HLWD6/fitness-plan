@@ -2,6 +2,7 @@
 (function (root) {
   "use strict";
   const clone = value => JSON.parse(JSON.stringify(value));
+  const results = Object.freeze({ done: "完成", incomplete: "未完成", paused: "暂停", deload: "减载", planned: "待练" });
   function freeze(value) { Object.values(value).forEach(x => { if (x && typeof x === "object") freeze(x); }); return Object.freeze(value); }
   const arms = name => [
     { id: "triceps", name, sets: 5, reps: "10–15" },
@@ -83,7 +84,8 @@
       const weights = record.additionalWeights?.[exercise.id];
       if (!Array.isArray(weights) || weights.length !== (exercise.sets || 0) || weights.some(x => x !== null && (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 500))) return "请检查各动作的逐组重量。";
     }
-    if (!["done", "incomplete", "paused"].includes(record.result)) return "请选择完成情况。";
+    if (!Object.hasOwn(results, record.result)) return "请选择完成情况。";
+    if (record.result === "planned" && (record.setWeights.some(Number.isFinite) || Object.values(record.additionalWeights || {}).some(weights => Array.isArray(weights) && weights.some(Number.isFinite)) || Number.isFinite(record.legacyWeight))) return "填写实重后，请更新完成情况。";
     return "";
   }
   function upsertRecord(records, record) {
@@ -119,7 +121,7 @@
     const d = new Date(`${month}-01T12:00:00`); d.setMonth(d.getMonth() + delta);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
-  const api = { templates, template, dose, prescription, recordedExercises, actualWeightSummary, today, validDate, seedRecords, recentRecords, validateRecord, upsertRecord, initialRecords, monthSlots, shiftMonth };
+  const api = { templates, template, results, dose, prescription, recordedExercises, actualWeightSummary, today, validDate, seedRecords, recentRecords, validateRecord, upsertRecord, initialRecords, monthSlots, shiftMonth };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TrainingPlan = api;
 })(typeof window !== "undefined" ? window : globalThis);

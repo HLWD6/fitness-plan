@@ -168,6 +168,31 @@
     state.decemberDeloadAndBenchC = true;
     persist();
   }
+  if (!state.completedDec8To10) {
+    const entries = [
+      { date: "2026-12-08", templateId: "bench-c", setWeights: [150, 150, 150, 150, 150] },
+      { date: "2026-12-09", templateId: "deadlift", setWeights: [110, 110, 110, 110, 110] },
+      { date: "2026-12-10", templateId: "cardio", setWeights: [], durationMinutes: 40 },
+    ];
+    for (const { date, templateId, setWeights, durationMinutes } of entries) {
+      const existing = state.records.find(record => record.date === date && record.templateId === templateId);
+      if (date === "2026-12-08" && existing?.result === "done" && existing.setWeights?.some(Number.isFinite)) continue;
+      const snapshot = clone(P.template(templateId));
+      if (durationMinutes) snapshot.main.durationMinutes = durationMinutes;
+      const record = {
+        id: `confirmed-${date}-${templateId}`, notes: "", triceps: "", ...existing,
+        date, templateId, result: "done", setWeights, additionalWeights: {}, snapshot,
+      };
+      delete record.legacyWeight;
+      state.records = P.upsertRecord(state.records, record);
+      if (state.draft?.date === date && state.draft.templateId === templateId) {
+        state.draft = { ...state.draft, result: record.result, setWeights: [...setWeights], additionalWeights: {}, snapshot: clone(snapshot) };
+        delete state.draft.legacyWeight;
+      }
+    }
+    state.completedDec8To10 = true;
+    persist();
+  }
   if (state !== saved) persist();
   let draft = null, noticeTimer;
   let selectedDate = state.records.map(r => r.date).sort().at(-1) || P.today(), displayedMonth = selectedDate.slice(0, 7);
@@ -182,6 +207,7 @@
   function compactWeightText(record) {
     if (isPlanOrDeload(record)) return P.results[record.result];
     const main = (record.snapshot || P.template(record.templateId))?.main;
+    if (main?.durationMinutes) return `${main.durationMinutes}分`;
     if (main?.showWeight === false) return P.dose(main);
     const weights = (record.setWeights || []).filter(Number.isFinite);
     if (!weights.length) return Number.isFinite(record.legacyWeight) ? String(record.legacyWeight) : "未填";
@@ -263,9 +289,11 @@
   function fromRecord(r) { return { ...clone(r), recordId: r.id }; }
   function renderSession() {
     const t = draft.snapshot || P.template(draft.templateId);
+    const templates = P.templates();
+    if (t?.type === "cardio") templates.push(t);
     $("#workout-title").textContent = draft.recordId ? "编辑记录" : "记录训练";
     $("#sessionCard").innerHTML = `<form id="logForm">
-      <div class="record-fields"><label>日期<input name="date" type="date" value="${esc(draft.date)}" max="${P.today()}" required /></label><label>模板<select name="templateId" required><option value="" disabled ${!t ? "selected" : ""}>选择模板</option>${P.templates().map(x => `<option value="${x.id}" ${x.id === t?.id ? "selected" : ""}>${x.title}</option>`).join("")}</select></label></div>
+      <div class="record-fields"><label>日期<input name="date" type="date" value="${esc(draft.date)}" max="${P.today()}" required /></label><label>模板<select name="templateId" required><option value="" disabled ${!t ? "selected" : ""}>选择模板</option>${templates.map(x => `<option value="${x.id}" ${x.id === t?.id ? "selected" : ""}>${x.title}</option>`).join("")}</select></label></div>
       ${t?.equipmentNote ? `<p class="equipment-note">${esc(t.equipmentNote)}</p>` : ""}
       ${renderWarmup(t?.warmup)}
       ${P.recordedExercises(t).map((exercise, index) => {

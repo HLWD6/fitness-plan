@@ -30,8 +30,9 @@
     { id: "deadlift", title: "硬拉", kind: "硬拉日", type: "legs", equipmentNote: "无装 · 不使用腰带、助力带等装备", main: { name: "硬拉", sets: 5, reps: "5", referenceWeight: 100 }, accessories: backExercises() },
     { id: "back", title: "引体", kind: "引体日", type: "back", main: { name: "引体向上", sets: 5, reps: "8", note: "自重" }, accessories: backExercises() },
   ]);
+  const cardio = freeze({ id: "cardio", title: "有氧", kind: "爬坡", type: "cardio", main: { name: "爬坡", showWeight: false }, accessories: [] });
   function templates() { return [...TEMPLATES]; }
-  function template(id) { return TEMPLATES.find(x => x.id === id) || null; }
+  function template(id) { return id === cardio.id ? cardio : TEMPLATES.find(x => x.id === id) || null; }
   function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
   function validDate(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
@@ -40,6 +41,7 @@
   }
   function dose(exercise) {
     if (!exercise) return "";
+    if (exercise.durationMinutes) return `${exercise.durationMinutes}分钟`;
     const reps = String(exercise.reps || "").replace(/\s*\/\s*腿/g, "");
     const sets = exercise.sets ? `${exercise.sets}组` : "";
     return `${sets}${reps ? `${reps}${exercise.repUnit || "次"}` : ""}${exercise.perLeg || /\/\s*腿/.test(exercise.reps || "") ? "（每腿）" : ""}`;

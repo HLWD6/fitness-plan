@@ -68,7 +68,9 @@ const root = path.resolve(__dirname, "../.."), url = pathToFileURL(path.join(roo
   await page.locator("#schedule").screenshot({ path: path.join(examples, "手机计划表.png") });
   await page.locator("#historyLink").click();
   assert.equal(await page.locator('[data-log-date="2026-12-06"] .day-record-load').innerText(), "减载");
-  assert.equal(await page.locator('[data-log-date="2026-12-08"] .day-record-load').innerText(), "待练");
+  assert.equal(await page.locator('[data-log-date="2026-12-08"] .day-record-load').innerText(), "150");
+  assert.equal(await page.locator('[data-log-date="2026-12-09"] .day-record-load').innerText(), "110");
+  assert.equal(await page.locator('[data-log-date="2026-12-10"] .day-record-load').innerText(), "40分");
   await page.locator("#history").screenshot({ path: path.join(examples, "手机记录.png") });
   await page.locator('[data-month-step="-1"]').click();
   await page.locator('[data-log-date="2026-11-12"]').click();
